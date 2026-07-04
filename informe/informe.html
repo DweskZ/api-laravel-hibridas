@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Informe - API propia con Laravel + PostgreSQL y consumo desde Expo</title>
+<style>
+  @page { size: A4; margin: 13mm 14mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    color: #1f2937;
+    font-size: 9.5pt;
+    line-height: 1.38;
+    margin: 0;
+  }
+  h1 { font-size: 15pt; margin: 0 0 2px; color: #111827; }
+  h2 { font-size: 11pt; color: #1d4ed8; border-bottom: 2px solid #dbeafe; padding-bottom: 2px; margin: 12px 0 6px; }
+  h3 { font-size: 9.5pt; margin: 8px 0 4px; color: #111827; }
+  p { margin: 4px 0; }
+  .subtitulo { color: #6b7280; margin: 0 0 2px; font-size: 9pt; }
+  .meta { color: #6b7280; font-size: 8pt; margin-bottom: 8px; }
+  .terminal {
+    background: #0f172a; color: #e2e8f0; border-radius: 7px;
+    padding: 7px 10px; font-family: 'SF Mono', Menlo, monospace;
+    font-size: 7pt; line-height: 1.42; white-space: pre-wrap;
+    margin: 4px 0 8px; page-break-inside: avoid;
+  }
+  .terminal .barra { display: block; margin: -7px -10px 6px; padding: 4px 10px; background: #1e293b; border-radius: 7px 7px 0 0; color: #94a3b8; font-size: 6.8pt; }
+  .punto { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 3px; }
+  .r { background: #ef4444; } .a { background: #f59e0b; } .v { background: #22c55e; }
+  .ok { color: #4ade80; font-weight: bold; }
+  .err { color: #f87171; font-weight: bold; }
+  table { border-collapse: collapse; width: 100%; margin: 5px 0 8px; font-size: 8pt; page-break-inside: avoid; }
+  th, td { border: 1px solid #d1d5db; padding: 3px 6px; text-align: left; vertical-align: top; }
+  th { background: #eff6ff; color: #1e3a8a; }
+  .fila { display: flex; gap: 12px; align-items: flex-start; }
+  .col { flex: 1; }
+  .dos-col { display: flex; gap: 10px; }
+  .dos-col .terminal { flex: 1; margin: 4px 0; }
+  .captura-app { width: 58mm; border: 1px solid #d1d5db; border-radius: 9px; display: block; margin: 2px auto; }
+  .pie-captura { text-align: center; color: #6b7280; font-size: 7.5pt; margin: 2px 0 4px; }
+  .flujo { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 7px; padding: 6px 10px; margin: 5px 0; font-size: 8.5pt; page-break-inside: avoid; }
+  .flujo ol { margin: 2px 0 2px 16px; padding: 0; }
+  .flujo li { margin-bottom: 2px; }
+  code { background: #f1f5f9; padding: 0 3px; border-radius: 3px; font-size: 8pt; }
+  .nota { background: #fffbeb; border-left: 3px solid #f59e0b; padding: 4px 8px; font-size: 8pt; margin: 5px 0; }
+  ul { margin: 4px 0 4px 18px; padding: 0; }
+  li { margin-bottom: 3px; }
+</style>
+</head>
+<body>
+
+<h1>Extensión de una API propia para una aplicación móvil híbrida</h1>
+<p class="subtitulo">API REST de productos con Laravel + PostgreSQL, consumida desde React Native/Expo</p>
+<p class="meta">Aplicaciones Móviles Híbridas · Unidad 3 · Tema 3.2 · 4 de julio de 2026 · Entorno: macOS (adaptación de la guía Windows/XAMPP usando Homebrew)</p>
+
+<h2>1. Verificación del entorno y configuración</h2>
+<div class="dos-col">
+<div class="terminal"><span class="barra"><span class="punto r"></span><span class="punto a"></span><span class="punto v"></span> Terminal — verificación de herramientas</span>$ php -v
+PHP 8.5.8 (cli) (built: Jul 1 2026) (NTS)
+Zend Engine v4.5.8, with Zend OPcache
+
+$ composer -V
+Composer version 2.10.2 2026-07-01
+
+$ psql --version
+psql (PostgreSQL) 16.14 (Homebrew)
+
+$ node -v
+v26.0.0
+$ npm -v
+11.12.1
+
+$ php -m | grep pgsql
+<span class="ok">pdo_pgsql
+pgsql</span></div>
+<div class="col">
+<div class="terminal"><span class="barra"><span class="punto r"></span><span class="punto a"></span><span class="punto v"></span> api-productos/.env — base de datos</span>DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=api_productos
+DB_USERNAME=postgres
+DB_PASSWORD=********</div>
+<div class="terminal"><span class="barra"><span class="punto r"></span><span class="punto a"></span><span class="punto v"></span> Terminal — php artisan migrate:status</span>0001_01_01_000000_create_users_table ......... [1] <span class="ok">Ran</span>
+0001_01_01_000001_create_cache_table ......... [1] <span class="ok">Ran</span>
+0001_01_01_000002_create_jobs_table .......... [1] <span class="ok">Ran</span>
+2026_07_04_create_productos_table ............ [3] <span class="ok">Ran</span>
+2026_07_04_create_personal_access_tokens ..... [2] <span class="ok">Ran</span></div>
+</div>
+</div>
+<p>La tabla <code>productos</code> incluye los campos adicionales <code>categoria</code> y <code>descripcion</code> solicitados en la actividad autónoma. Rutas REST generadas con <code>Route::apiResource('productos', ProductoController::class)</code>:</p>
+
+<div class="terminal"><span class="barra"><span class="punto r"></span><span class="punto a"></span><span class="punto v"></span> Terminal — php artisan route:list --path=api/productos</span>GET|HEAD   api/productos            productos.index   › Api\ProductoController@index
+POST       api/productos            productos.store   › Api\ProductoController@store
+GET|HEAD   api/productos/{producto} productos.show    › Api\ProductoController@show
+PUT|PATCH  api/productos/{producto} productos.update  › Api\ProductoController@update
+DELETE     api/productos/{producto} productos.destroy › Api\ProductoController@destroy</div>
+
+<h2>2. Prueba de endpoints</h2>
+<p class="nota"><strong>Nota:</strong> el servidor se ejecutó en el puerto <strong>8001</strong> (el 8000 estaba ocupado en el equipo). Se usaron los encabezados recomendados <code>Content-Type: application/json</code> y <code>Accept: application/json</code>.</p>
+
+<div class="terminal"><span class="barra"><span class="punto r"></span><span class="punto a"></span><span class="punto v"></span> GET http://localhost:8001/api/productos — listar productos</span>[
+  { "id": 4, "nombre": "Monitor 24 pulgadas", "precio": "180.00", "stock": 5, "categoria": "Pantallas", ... },
+  { "id": 3, "nombre": "Teclado mecánico", "precio": "45.00", "stock": 12, "categoria": "Periféricos", ... },
+  { "id": 1, "nombre": "Mouse", "precio": "8.50", "stock": 15, "categoria": "Periféricos", ... }
+]
+<span class="ok">HTTP Status: 200</span></div>
+
+<div class="terminal"><span class="barra"><span class="punto r"></span><span class="punto a"></span><span class="punto v"></span> POST http://localhost:8001/api/productos — crear producto</span>Body: { "nombre": "Audífonos Bluetooth", "precio": 25.99, "stock": 30, "categoria": "Audio",
+        "descripcion": "Audífonos inalámbricos con micrófono" }
+
+Respuesta: { "nombre": "Audífonos Bluetooth", "precio": 25.99, "stock": 30, "categoria": "Audio",
+             "created_at": "2026-07-04T23:09:12.000000Z", "id": 5 }
+<span class="ok">HTTP Status: 201</span></div>
+
+<div class="terminal"><span class="barra"><span class="punto r"></span><span class="punto a"></span><span class="punto v"></span> PUT http://localhost:8001/api/productos/1 — actualizar stock</span>Body: { "stock": 20 }
+Respuesta: { "id": 1, "nombre": "Mouse", "precio": "8.50", <span class="ok">"stock": 20</span>, "categoria": "Periféricos", ... }
+<span class="ok">HTTP Status: 200</span></div>
+
+<div class="terminal"><span class="barra"><span class="punto r"></span><span class="punto a"></span><span class="punto v"></span> POST con datos inválidos — validaciones de la actividad autónoma (precio ≥ 0, stock ≤ 999)</span>Body: { "nombre": "Producto X", "precio": -5, "stock": 1500 }
+
+Respuesta: { "message": "The precio field must be at least 0. (and 1 more error)",
+             "errors": { "precio": ["The precio field must be at least 0."],
+                         "stock":  ["The stock field must not be greater than 999."] } }
+<span class="err">HTTP Status: 422 Unprocessable Content</span></div>
+
+<div class="terminal"><span class="barra"><span class="punto r"></span><span class="punto a"></span><span class="punto v"></span> psql — verificación directa en PostgreSQL</span>$ psql -d api_productos -c "SELECT id, nombre, precio, stock, categoria FROM productos ORDER BY id;"
+ id |       nombre        | precio | stock |  categoria
+----+---------------------+--------+-------+-------------
+  1 | Mouse               |   8.50 |    20 | Periféricos
+  3 | Teclado mecánico    |  45.00 |    12 | Periféricos
+  4 | Monitor 24 pulgadas | 180.00 |     5 | Pantallas
+  5 | Audífonos Bluetooth |  25.99 |    30 | Audio
+(4 rows)</div>
+
+<h2>3. Consumo desde la app móvil (React Native / Expo)</h2>
+<div class="fila">
+  <div class="col">
+    <p>La app <code>consumo-api-propia</code> consume la API mediante <code>fetch</code>. La pantalla incluye el formulario de registro (con los campos adicionales de categoría y descripción), el botón <strong>“Actualizar lista”</strong> solicitado en la actividad autónoma, y la lista de productos obtenida en tiempo real desde PostgreSQL a través de la API. La captura muestra la app en ejecución con los 4 productos leídos mediante <code>GET /api/productos</code>.</p>
+    <div class="flujo">
+      <strong>Flujo App → API → Base de datos</strong>
+      <ol>
+        <li>La app ejecuta <code>fetch(BASE_URL + '/productos')</code> (GET para listar, POST para crear).</li>
+        <li>Laravel recibe la petición en <code>routes/api.php</code> y la dirige a <code>ProductoController</code>.</li>
+        <li>El controlador valida los datos con <code>$request-&gt;validate()</code>.</li>
+        <li>El modelo Eloquent <code>Producto</code> traduce la operación a SQL y la ejecuta en PostgreSQL.</li>
+        <li>El controlador devuelve JSON (200/201 o 422 si falla la validación) y la app actualiza la <code>FlatList</code>.</li>
+      </ol>
+    </div>
+    <p><strong>Configuración de red:</strong> para celular físico con Expo Go se usa la IP local de la computadora (<code>http://192.168.100.133:8001/api</code>), con el servidor iniciado como <code>php artisan serve --host=0.0.0.0 --port=8001</code> y ambos dispositivos en la misma red WiFi.</p>
+    <p><strong>¿Qué es un token Bearer? (investigación):</strong> es una credencial de acceso que el cliente envía en el encabezado HTTP <code>Authorization: Bearer &lt;token&gt;</code> de cada petición. La API lo valida para identificar quién realiza la petición y qué permisos tiene, sin reenviar usuario y contraseña cada vez. En una app móvil el flujo típico es: (1) el usuario inicia sesión y la API emite el token (p. ej. con <strong>Laravel Sanctum</strong>, instalado por <code>php artisan install:api</code>); (2) la app lo guarda de forma segura (SecureStore/Keychain); (3) lo adjunta a cada petición protegida. Es la base de la autenticación de APIs para apps móviles híbridas.</p>
+  </div>
+  <div class="col" style="flex: 0 0 60mm;">
+    <img class="captura-app" src="app_movil.png" alt="App móvil consumiendo la API">
+    <p class="pie-captura">App Expo mostrando los productos servidos por la API Laravel desde PostgreSQL.</p>
+  </div>
+</div>
+
+<h2>4. Bitácora de errores y soluciones</h2>
+<table>
+  <tr><th>Error encontrado</th><th>Causa</th><th>Solución aplicada</th></tr>
+  <tr>
+    <td><code>command not found: php / composer</code></td>
+    <td>PHP y Composer no estaban instalados en el equipo (macOS).</td>
+    <td>Instalación con Homebrew: <code>brew install php composer postgresql@16</code>.</td>
+  </tr>
+  <tr>
+    <td><code>Failed to listen on 0.0.0.0:8000 (Address already in use)</code></td>
+    <td>El puerto 8000 estaba ocupado por otro proceso.</td>
+    <td>Levantar Laravel en el puerto 8001 y actualizar <code>BASE_URL</code> en la app.</td>
+  </tr>
+  <tr>
+    <td>Rol <code>postgres</code> inexistente al conectar.</td>
+    <td>PostgreSQL de Homebrew crea el clúster con el usuario del sistema, no con <code>postgres</code> como en Windows.</td>
+    <td><code>CREATE ROLE postgres LOGIN SUPERUSER</code> y <code>ALTER DATABASE api_productos OWNER TO postgres</code>.</td>
+  </tr>
+</table>
+
+<h2>5. Conclusiones</h2>
+<ul>
+  <li>Se construyó una API REST funcional con Laravel conectada a PostgreSQL, cubriendo el ciclo CRUD completo (GET, POST, PUT/PATCH, DELETE) verificado con códigos HTTP correctos (200, 201, 422).</li>
+  <li>La validación en el servidor (precio ≥ 0, stock ≤ 999) protege la integridad de los datos sin depender del cliente, devolviendo errores claros en formato JSON.</li>
+  <li>La app híbrida consume la API con <code>fetch</code> y refleja en tiempo real los datos de PostgreSQL; el punto más delicado de la integración es la configuración de red (IP local, <code>--host=0.0.0.0</code> y misma WiFi).</li>
+  <li>La mayoría de problemas de esta práctica son de entorno (PATH, puertos, roles de base de datos) y se resuelven de forma sistemática leyendo el mensaje de error.</li>
+</ul>
+
+</body>
+</html>
